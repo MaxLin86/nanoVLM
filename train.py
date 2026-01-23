@@ -3,6 +3,7 @@ import re
 import json
 import math
 import time
+from typing import Union
 import torch
 import wandb
 import numpy
@@ -86,7 +87,7 @@ def dist_gather(obj):
     dist.all_gather_object(result, obj, group=PG_CPU)  # CPU path
     return result
 
-def dist_mean_scalar(x: float | int) -> float:
+def dist_mean_scalar(x: Union[float, int]) -> float:
     if not (dist.is_available() and dist.is_initialized()):
         return float(x)
 
@@ -140,7 +141,8 @@ def get_dataloaders(train_cfg, vlm_cfg):
                 print(f"Warning: Failed to load dataset shard '{dataset_name}' from '{train_cfg.train_dataset_path}'. Error: {e}")
                 continue
         try:
-            train_ds = load_dataset(train_cfg.train_dataset_path, dataset_name, streaming=train_cfg.stream_dataset, on_bad_files='warn')['train']
+            # train_ds = load_dataset(train_cfg.train_dataset_path, dataset_name, streaming=train_cfg.stream_dataset, on_bad_files='warn')['train']
+            train_ds = load_dataset(train_cfg.train_dataset_path, dataset_name, download_mode="reuse_dataset_if_exists")['train']
             if train_cfg.stream_dataset:
                 next(iter(train_ds)) # Check if the dataset is loaded correctly
             else:
@@ -293,7 +295,7 @@ def train(train_cfg, vlm_cfg):
         model = VisionLanguageModel.from_pretrained(vlm_cfg.vlm_checkpoint_path)
     else:
         model = VisionLanguageModel(vlm_cfg, load_backbone=vlm_cfg.vlm_load_backbone_weights)
-    
+
     if is_master():
         print(f"nanoVLM initialized with {sum(p.numel() for p in model.parameters()):,} parameters") 
         print(f"Training summary{' (global)' if is_dist() else ''}: {-1*get_world_size()} samples, batch size {int(train_cfg.batch_size*get_world_size()*train_cfg.gradient_accumulation_steps)}{', training on ' + str(get_world_size()) + ' GPUs' if is_dist() else ''}")

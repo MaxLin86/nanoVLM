@@ -184,7 +184,11 @@ class ViT(nn.Module):
         cfg.vit_n_blocks=hf_config.num_hidden_layers
         cfg.vit_patch_size=hf_config.patch_size
         model = cls(cfg)
-        safetensors_file = hf_hub_download(repo_id=cfg.vit_model_type, filename="model.safetensors")
+
+        if hasattr(cfg, 'vit_model_path'):
+            safetensors_file = hf_hub_download(repo_id=cfg.vit_model_type, cache_dir=cfg.vit_model_path, filename="model.safetensors")
+        else:
+            safetensors_file = hf_hub_download(repo_id=cfg.vit_model_type, filename="model.safetensors")
 
         sd = model.state_dict()
         

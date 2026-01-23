@@ -13,6 +13,7 @@ class VLMConfig:
     vit_ln_eps: float = 1e-6
     vit_cls_flag: bool = False
     vit_model_type: str = 'google/siglip2-base-patch16-512'
+    # vit_model_path: str = '/media/maxlin/SATA/Huggingface/手动下载/siglip2-base-patch16-512'
 
     lm_hidden_dim: int = 960
     lm_inter_dim: int = 2560
@@ -30,14 +31,18 @@ class VLMConfig:
     lm_max_length: int = 4096
     lm_use_tokens: bool = False # Decide if the LM expects tokens or embeddings as input (if using as a backbone for the VLM, set to False)
     lm_tie_weights: bool = True # Decide if you want to tie the LM Head weight to the token embedding weights
-    lm_model_type: str = 'HuggingFaceTB/SmolLM2-360M-Instruct' #'HuggingFaceTB/SmolLM2-135M' #
-    lm_tokenizer: str = 'HuggingFaceTB/SmolLM2-360M-Instruct'
+    # lm_model_type: str = 'HuggingFaceTB/SmolLM2-360M-Instruct' #'HuggingFaceTB/SmolLM2-135M' #
+    # lm_tokenizer: str = 'HuggingFaceTB/SmolLM2-360M-Instruct'
+    # lm_tokenizer: str = '/home/maxlin/桌面/huggingface/SmolLM2-360M-Instruct'
+
+    lm_model_type: str = 'HuggingFaceTB/SmolLM2-135M-Instruct'
+    lm_tokenizer: str = 'HuggingFaceTB/SmolLM2-135M-Instruct'
     lm_chat_template: str = "{% for message in messages %}{{'<|im_start|>' + message['role'] + '\n' + message['content'] + '<|im_end|>' + '\n'}}{% endfor %}{% if add_generation_prompt %}{{ '<|im_start|>assistant\n' }}{% endif %}"
 
     mp_pixel_shuffle_factor: int = 4
     mp_image_token_length: int = 64
 
-    max_img_size: int = 2048
+    max_img_size: int = 512 #2048
     resize_to_max_side_len: bool = True
 
     vlm_extra_tokens: dict[str, str] = field(default_factory=lambda: {"image_token": "<|image|>", "global_image_token": "<|global_image|>",
@@ -59,12 +64,12 @@ class TrainConfig:
     lr_mp: float = 0.00512
     lr_vision_backbone: float = 5e-5 #0.0005 #
     lr_language_backbone: float = 5e-5 #0
-    val_size: int = 50000
-    batch_size: int = 2
-    gradient_accumulation_steps: int = 8
+    val_size: int = 5000 #50000
+    batch_size: int = 1 #2
+    gradient_accumulation_steps: int = 16 #8
     max_grad_norm: float = 1.0
-    eval_in_epochs: bool = True
-    eval_interval: int = 500
+    eval_in_epochs: bool = True # True
+    eval_interval: int = 1000
     stats_log_interval: int = 100
     max_training_steps: int = 40000
     max_images_per_example: int = 4
@@ -72,16 +77,26 @@ class TrainConfig:
     max_sample_length: int = 4096
     compile: bool = False
     resume_from_vlm_checkpoint: bool = False # Indicate if the training should be resumed from a checkpoint of the whole VLM or you want to start from scratch
-    train_dataset_path: str = 'HuggingFaceM4/FineVision_concat_shuffled_2'
-    train_dataset_name: tuple[str, ...] = ("default", ) #('allava_laion', 'allava_vflan', 'cambrian(filtered)_processed', 'LLaVA_Instruct_150K', 'mmevol', 'sharegpt4o', 'sharegpt4v(coco)', 'sharegpt4v(knowledge)', 'sharegpt4v(llava)', 'sharegpt4v(sam)') # 'vision_flan(filtered)', 'lvis_instruct4v',
+    # train_dataset_path: str = 'HuggingFaceM4/FineVision_concat_shuffled_2'
+    # train_dataset_name: tuple[str, ...] = ("default", ) #('allava_laion', 'allava_vflan', 'cambrian(filtered)_processed', 'LLaVA_Instruct_150K', 'mmevol', 'sharegpt4o', 'sharegpt4v(coco)', 'sharegpt4v(knowledge)', 'sharegpt4v(llava)', 'sharegpt4v(sam)') # 'vision_flan(filtered)', 'lvis_instruct4v',
+
+    train_dataset_path: str = 'HuggingFaceM4/FineVision'
+    train_dataset_name: tuple[str, ...] = ('sharegpt4v(coco)', 'sharegpt4v(knowledge)', )
+
+    # train_dataset_path: str = "lmms-lab/COCO-Caption" # "lmms-lab/COCO-Caption"
+    # train_dataset_name: tuple[str, ...] = ("all",)
+
+    # train_dataset_path: str = "SimulaMet/Kvasir-VQA-x1"
+    # train_dataset_name: tuple[str, ...] = ("all",)
+
     stream_dataset: bool = True
     relevance_min_rating: int = 1
     image_correspondence_min_rating: int = 1
     visual_dependency_min_rating: int = 1
     formatting_min_rating: int = 1
-    wandb_entity: str = "HuggingFace" # Indicate the entity to log to in wandb
+    wandb_entity: str = "innovision" # Indicate the entity to log to in wandb
     log_wandb: bool = True
-    use_lmms_eval: bool = True # Use lmms-eval for evaluation
+    use_lmms_eval: bool = False #True # Use lmms-eval for evaluation
     lmms_eval_tasks: str = 'mmstar,mmmu_val,ocrbench,textvqa_val,docvqa_val,scienceqa,mme,infovqa_val,chartqa' # Pass additional task as one string, seperated by commas without spaces (e.g. 'mmstar,mmmu,ocrbench')
     lmms_eval_limit: float = None
     lmms_eval_batch_size: int = 64
