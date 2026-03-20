@@ -68,7 +68,7 @@ class TrainConfig:
     batch_size: int = 1 #2
     gradient_accumulation_steps: int = 16 #8
     max_grad_norm: float = 1.0
-    eval_in_epochs: bool = True # True
+    eval_in_epochs: bool = True #True
     eval_interval: int = 1000
     stats_log_interval: int = 100
     max_training_steps: int = 40000
@@ -81,7 +81,8 @@ class TrainConfig:
     # train_dataset_name: tuple[str, ...] = ("default", ) #('allava_laion', 'allava_vflan', 'cambrian(filtered)_processed', 'LLaVA_Instruct_150K', 'mmevol', 'sharegpt4o', 'sharegpt4v(coco)', 'sharegpt4v(knowledge)', 'sharegpt4v(llava)', 'sharegpt4v(sam)') # 'vision_flan(filtered)', 'lvis_instruct4v',
 
     train_dataset_path: str = 'HuggingFaceM4/FineVision'
-    train_dataset_name: tuple[str, ...] = ('sharegpt4v(coco)', 'sharegpt4v(knowledge)', )
+    # train_dataset_name: tuple[str, ...] = ('sharegpt4v(coco)', 'sharegpt4v(knowledge)',)
+    train_dataset_name: tuple[str, ...] = ('chinesememe',)
 
     # train_dataset_path: str = "lmms-lab/COCO-Caption" # "lmms-lab/COCO-Caption"
     # train_dataset_name: tuple[str, ...] = ("all",)
@@ -95,7 +96,7 @@ class TrainConfig:
     visual_dependency_min_rating: int = 1
     formatting_min_rating: int = 1
     wandb_entity: str = "innovision" # Indicate the entity to log to in wandb
-    log_wandb: bool = True
+    log_wandb: bool = False
     use_lmms_eval: bool = False #True # Use lmms-eval for evaluation
     lmms_eval_tasks: str = 'mmstar,mmmu_val,ocrbench,textvqa_val,docvqa_val,scienceqa,mme,infovqa_val,chartqa' # Pass additional task as one string, seperated by commas without spaces (e.g. 'mmstar,mmmu,ocrbench')
     lmms_eval_limit: float = None

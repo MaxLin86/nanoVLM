@@ -216,7 +216,7 @@ def get_dataloaders(train_cfg, vlm_cfg):
         train_dataset,
         batch_size=train_cfg.batch_size,    # =per device BS in DDP
         collate_fn=vqa_collator,
-        num_workers=3,
+        num_workers=4,
         pin_memory=True,
         persistent_workers=False,
         drop_last=True,
@@ -228,7 +228,7 @@ def get_dataloaders(train_cfg, vlm_cfg):
         val_dataset,
         batch_size=train_cfg.batch_size,
         collate_fn=vqa_collator,
-        num_workers=1,
+        num_workers=4,
         pin_memory=True,
         persistent_workers=False,
         drop_last=True,
