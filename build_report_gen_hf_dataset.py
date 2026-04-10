@@ -7,21 +7,139 @@ import json
 import tempfile
 import shutil
 import gc
+import cv2
+import random
+import numpy as np
 
 # ================= 配置区域 =================
 
 # 你的原始数据根目录，里面包含多个病例子文件夹
-DATA_ROOT = "/media/maxlin/SATA/ReportGen/D1_images_and_reports_which_have_video_20250316"
+# DATA_ROOT = "/media/maxlin/SATA/ReportGen/D1_images_and_reports_which_have_video_20250316"    # D1
+DATA_ROOT = "/media/maxlin/SATA/ReportGen/D2_images_and_reports_20260402"
 
 # 你想上传到的 HF 仓库名称 (格式: "你的用户名/仓库名")
-HF_REPO_NAME = "MaxLinAmoy/endoscopy-report-generation-D1"
+# HF_REPO_NAME = "MaxLinAmoy/endoscopy-report-generation-D1"    # D1
+HF_REPO_NAME = "MaxLinAmoy/endoscopy-report-generation-D2"
 
 # 【关键配置】每处理多少个样本保存一次到磁盘
 BATCH_IMAGES_SIZE = 1000
 
+# 请填写你的 HF 仓库的 token
 HF_TOKEN = ""
 
+sample_img_min = 10     # D1:20
+sample_img_max = 50     # D1:100
+
+# 检测到非None则不上传HF，留在本地
+# local_save = None
+local_save = "/media/maxlin/SATA/ReportGen/D2_HFFormat"
+
 # ===========================================
+
+
+def crop_invalid_region(img, padding=[0, 0, 0, 0], padding_dynamic=True, DEBUG=False, ignore_square=False):
+    # padding parameters: [x_left_padding, x_right_padding, y_top_padding, y_bottom_padding]
+    assert min(padding) >= 0 and max(padding) <= 1
+
+    if ignore_square and 0.8 <= img.shape[0] / img.shape[1] <= 1.2:
+        return img, None
+
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+
+    blur_size = min(img.shape[0], img.shape[1]) // 100
+    if (blur_size % 2) == 0:
+        blur_size += 1
+    gray_blur = cv2.medianBlur(gray, blur_size)
+
+    pixel_gap = 5
+    t1 = abs(img[:, :, 0].astype('int32') - img[:, :, 1].astype('int32'))
+    t2 = abs(img[:, :, 1].astype('int32') - img[:, :, 2].astype('int32'))
+    t3 = abs(img[:, :, 0].astype('int32') - img[:, :, 2].astype('int32'))
+    t1[t1 < pixel_gap] = 0
+    t1[t1 >= pixel_gap] = 1
+    t2[t2 < pixel_gap] = 0
+    t2[t2 >= pixel_gap] = 1
+    t3[t3 < pixel_gap] = 0
+    t3[t3 >= pixel_gap] = 1
+    gray_mask = (t1 + t2 + t3).astype('uint8')
+    gray_mask[gray_mask > 0] = 1
+    element_size = min(img.shape[0], img.shape[1]) // 200
+    if (element_size % 2) == 0:
+        element_size += 1
+    element_struct = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (element_size, element_size))
+    gray_mask = cv2.erode(cv2.dilate(gray_mask, element_struct), element_struct)  # 腐蚀
+
+    # original img is gray image
+    if gray_mask.max() == 0:
+        gray_mask = np.ones(gray_blur.shape).astype('uint8')
+
+    enhance_blur = gray_blur.copy()
+    if gray_mask.mean() < 0.6:
+        enhance_blur = np.multiply(gray_blur, gray_mask + 0.5)
+        enhance_blur[enhance_blur > 255] = 255
+        enhance_blur[enhance_blur < 20] = 0
+        enhance_blur = enhance_blur.astype('uint8')
+
+    threshold = 30.0
+    if enhance_blur.min() > threshold / 3:
+        threshold *= enhance_blur.min() / 10
+    if enhance_blur.mean() > threshold * 3:
+        threshold *= enhance_blur.mean() * 0.75
+    if enhance_blur.max() < threshold * 3:
+        threshold *= enhance_blur.max() / 255
+    if enhance_blur.mean() < threshold:
+        threshold = enhance_blur.mean() * 0.5
+
+    (_, mask) = cv2.threshold(enhance_blur, threshold, 255.0, cv2.THRESH_BINARY)
+
+    (contours_ori, _) = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    contours = sorted(contours_ori, key=lambda contour: len(contour), reverse=True)
+
+    satisfy = False
+    for contour in contours:
+        roi = cv2.boundingRect(contour)
+        if 0.7 < roi[2] / roi[3] < 1.5 and min(roi[2], roi[3]) > (min(img.shape[0], img.shape[1]) / 2):
+            satisfy = True
+            break
+
+    if not satisfy:
+        if DEBUG:
+            print('max: {}   min: {}   mean: {}   threshold: {}'.format(enhance_blur.max(), enhance_blur.min(), enhance_blur.mean(), threshold))
+            cv2.imshow('img', img)
+            cv2.imshow('gray_blur', gray_blur)
+            cv2.imshow('gray_mask', gray_mask * 255)
+            cv2.imshow('enhance_blur', enhance_blur)
+            cv2.imshow('mask', mask)
+            # cv2.imshow('stitched', stitched)
+            cv2.waitKey(0)
+        return img, None
+
+    stitched = img.copy()
+    if max(padding) > 0:
+        weight = roi[2]
+        height = roi[3]
+        if padding_dynamic:
+            padding_factor = [random.uniform(0, padding[0]), random.uniform(0, padding[1]), random.uniform(0, padding[2]), random.uniform(0, padding[3])]
+        else:
+            padding_factor = padding
+        x_left_padding = weight * padding_factor[0]
+        x_right_padding = weight * padding_factor[1]
+        y_top_padding = height * padding_factor[2]
+        y_bottom_padding = height * padding_factor[3]
+        roi_x1, roi_y1, roi_w, roi_h = list(roi)
+        roi_x2 = roi_x1 + roi_w
+        roi_y2 = roi_y1 + roi_h
+
+        new_x1 = 0 if (roi_x1 - x_left_padding) < 0 else int(roi_x1 - x_left_padding)
+        new_x2 = stitched.shape[1] if (roi_x2 + x_right_padding) > stitched.shape[1] else int(roi_x2 + x_right_padding)
+        new_y1 = 0 if (roi_y1 - y_top_padding) < 0 else int(roi_y1 - y_top_padding)
+        new_y2 = stitched.shape[0] if (roi_y2 + y_bottom_padding) > stitched.shape[0] else int(roi_y2 + y_bottom_padding)
+        # print('{} {} {} {}'.format(roi_x1, roi_x2, roi_y1, roi_y2))
+        # print('{} {} {} {}'.format(new_x1, new_x2, new_y1, new_y2))
+        roi = tuple([new_x1, new_y1, new_x2 - new_x1, new_y2 - new_y1])
+    stitched = stitched[roi[1]:roi[1] + roi[3], roi[0]:roi[0] + roi[2]]
+    return stitched, roi
+
 
 def load_case_data(i, case_folder_path):
     images_dir = os.path.join(case_folder_path, "images")
@@ -33,12 +151,12 @@ def load_case_data(i, case_folder_path):
 
     # 1. 读取所有图片并按文件名排序 (确保顺序一致)
     img_files = sorted([f for f in os.listdir(images_dir) if f.lower().endswith(('.png', '.jpg', '.jpeg'))])
-    if len(img_files) < 20:
-        print(f"{i} 跳过图片数量不足20的病例文件夹: {case_folder_path}")
+    if len(img_files) < sample_img_min:
+        print(f"{i} 跳过图片数量不足{sample_img_min}的病例文件夹: {case_folder_path}")
         return None
 
-    if len(img_files) > 100:
-        print(f"{i} 跳过图片数量超过100的病例文件夹: {case_folder_path}")
+    if len(img_files) > sample_img_max:
+        print(f"{i} 跳过图片数量超过{sample_img_max}的病例文件夹: {case_folder_path}")
         return None
 
     # # 如果图片太多，可以在这里警告，或者全部加载 (训练时会由 config 控制截断)
@@ -49,7 +167,10 @@ def load_case_data(i, case_folder_path):
     for img_name in img_files:
         img_path = os.path.join(images_dir, img_name)
         try:
-            img = Image.open(img_path).convert("RGB")
+            # img = Image.open(img_path).convert("RGB")
+            img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+            img, crop_roi = crop_invalid_region(img)
+            img = Image.fromarray(img)
 
             # 执行缩放 (使用 LANCZOS 滤镜保证画质清晰)
             img = img.resize((img.size[0] //2, img.size[1] //2), Image.Resampling.LANCZOS)
@@ -71,7 +192,7 @@ def load_case_data(i, case_folder_path):
                     continue
                 # 分割键和值
                 key, value = line.split("：", 1)
-                case_info[key.strip()] = value.strip()
+                case_info[key.strip()] = value.replace(" ", "")
 
         # 验证描述字段
         if "病例ID" not in case_info and "检查过程" not in case_info and "检查结果" not in case_info:
@@ -118,7 +239,7 @@ def load_case_data(i, case_folder_path):
 
     return {
         "images": pil_images,
-        "texts": [{"user": user_prompt, "assistant": inspection_process + '\n' + inspection_result}],
+        "texts": [{"user": user_prompt, "assistant": 'P:' + inspection_process + 'R:' + inspection_result}],
         "metadata": json.dumps(case_info, ensure_ascii=False),
         "relevance_ratings": ratings,
         "image_correspondence_ratings": ratings,
@@ -223,10 +344,17 @@ def main():
 
         print(f"合并完成，总样本数：{len(final_dataset)}")
 
-        print(f"正在上传到 Hugging Face Hub: {HF_REPO_NAME} ...")
-        final_dataset.push_to_hub(HF_REPO_NAME, token=HF_TOKEN, private=True)
+        if local_save is None:
+            print(f"正在上传到 Hugging Face Hub: {HF_REPO_NAME} ...")
+            final_dataset.push_to_hub(HF_REPO_NAME, token=HF_TOKEN, private=True, split="train")
+            print("\n✅ 上传完成！")
+        else:
+            print(f"正在保存到本地路径: {local_save} ...")
+            # save_to_disk 会将数据集保存为一个包含 dataset_info.json 和 data-00000-of-xxxxx.arrow 的文件夹
+            final_dataset.save_to_disk(local_save)
+            print("\n✅ 本地保存完成！")
 
-        print("\n✅ 上传完成！")
+
         print("\n⚠️【至关重要】训练前配置检查：")
         # print(f"   由于未进行截断，您的数据集中单条样本最多包含 {max_images_found} 张图片。")
         print(f"   请务必在 nanoVLM 的 models/config.py 中设置：max_images_per_example = {max_images_found + 10}  (建议预留少量余量)")
