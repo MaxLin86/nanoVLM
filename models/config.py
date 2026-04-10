@@ -28,7 +28,7 @@ class VLMConfig:
     lm_dropout: float = 0.0
     lm_n_blocks: int = 32
     lm_attn_scaling: float = 1.0
-    lm_max_length: int = 4096
+    lm_max_length: int = 1600 #1536 #4096
     lm_use_tokens: bool = False # Decide if the LM expects tokens or embeddings as input (if using as a backbone for the VLM, set to False)
     lm_tie_weights: bool = True # Decide if you want to tie the LM Head weight to the token embedding weights
     # lm_model_type: str = 'HuggingFaceTB/SmolLM2-360M-Instruct' #'HuggingFaceTB/SmolLM2-135M' #
@@ -39,8 +39,9 @@ class VLMConfig:
     lm_tokenizer: str = 'HuggingFaceTB/SmolLM2-135M-Instruct'
     lm_chat_template: str = "{% for message in messages %}{{'<|im_start|>' + message['role'] + '\n' + message['content'] + '<|im_end|>' + '\n'}}{% endfor %}{% if add_generation_prompt %}{{ '<|im_start|>assistant\n' }}{% endif %}"
 
-    mp_pixel_shuffle_factor: int = 4
-    mp_image_token_length: int = 64
+    #factor必须随着image_token调整，否则会报shape不对。【modality_projector.py】
+    mp_pixel_shuffle_factor: int = 8 #4
+    mp_image_token_length: int = 16 #64
 
     max_img_size: int = 512 #2048
     resize_to_max_side_len: bool = True
@@ -54,6 +55,13 @@ class VLMConfig:
       "r6c1": "<row_6_col_1>", "r6c2": "<row_6_col_2>", "r6c3": "<row_6_col_3>", "r6c4": "<row_6_col_4>", "r6c5": "<row_6_col_5>", "r6c6": "<row_6_col_6>", "r6c7": "<row_6_col_7>", "r6c8": "<row_6_col_8>",
       "r7c1": "<row_7_col_1>", "r7c2": "<row_7_col_2>", "r7c3": "<row_7_col_3>", "r7c4": "<row_7_col_4>", "r7c5": "<row_7_col_5>", "r7c6": "<row_7_col_6>", "r7c7": "<row_7_col_7>", "r7c8": "<row_7_col_8>",
       "r8c1": "<row_8_col_1>", "r8c2": "<row_8_col_2>", "r8c3": "<row_8_col_3>", "r8c4": "<row_8_col_4>", "r8c5": "<row_8_col_5>", "r8c6": "<row_8_col_6>", "r8c7": "<row_8_col_7>", "r8c8": "<row_8_col_8>"})
+    # vlm_extra_tokens: dict[str, str] = field(default_factory=lambda: {"image_token": "<|image|>", "global_image_token": "<|global_image|>",
+    #   "r1c1": "<row_1_col_1>", "r1c2": "<row_1_col_2>", "r1c3": "<row_1_col_3>", "r1c4": "<row_1_col_4>", "r1c5": "<row_1_col_5>", "r1c6": "<row_1_col_6>",
+    #   "r2c1": "<row_2_col_1>", "r2c2": "<row_2_col_2>", "r2c3": "<row_2_col_3>", "r2c4": "<row_2_col_4>", "r2c5": "<row_2_col_5>", "r2c6": "<row_2_col_6>",
+    #   "r3c1": "<row_3_col_1>", "r3c2": "<row_3_col_2>", "r3c3": "<row_3_col_3>", "r3c4": "<row_3_col_4>", "r3c5": "<row_3_col_5>", "r3c6": "<row_3_col_6>",
+    #   "r4c1": "<row_4_col_1>", "r4c2": "<row_4_col_2>", "r4c3": "<row_4_col_3>", "r4c4": "<row_4_col_4>", "r4c5": "<row_4_col_5>", "r4c6": "<row_4_col_6>",
+    #   "r5c1": "<row_5_col_1>", "r5c2": "<row_5_col_2>", "r5c3": "<row_5_col_3>", "r5c4": "<row_5_col_4>", "r5c5": "<row_5_col_5>", "r5c6": "<row_5_col_6>",
+    #   "r6c1": "<row_6_col_1>", "r6c2": "<row_6_col_2>", "r6c3": "<row_6_col_3>", "r6c4": "<row_6_col_4>", "r6c5": "<row_6_col_5>", "r6c6": "<row_6_col_6>"})
     vlm_load_backbone_weights: bool = True
     vlm_checkpoint_path: str = 'checkpoints'
     hf_repo_name: str = 'nanoVLM'
@@ -64,7 +72,8 @@ class TrainConfig:
     lr_mp: float = 0.00512
     lr_vision_backbone: float = 5e-5 #0.0005 #
     lr_language_backbone: float = 5e-5 #0
-    val_size: int = 5000 #50000
+    # val_size: int = 5000 #50000
+    val_size: int = 100
     batch_size: int = 1 #2
     gradient_accumulation_steps: int = 16 #8
     max_grad_norm: float = 1.0
@@ -72,17 +81,23 @@ class TrainConfig:
     eval_interval: int = 1000
     stats_log_interval: int = 100
     max_training_steps: int = 40000
-    max_images_per_example: int = 4
-    max_images_per_knapsack: int = 18
-    max_sample_length: int = 4096
+
+    max_images_per_example: int = 50 #50 #4
+    max_images_per_knapsack: int = 50 #50 #18
+    max_sample_length: int = 1600 #1536 #4096 决定LOSS的计算，CUDA的OOM问题调小这个值。但是调太小，会导致跳过的样本过多。改完要同步修改lm_max_length
+
     compile: bool = False
     resume_from_vlm_checkpoint: bool = False # Indicate if the training should be resumed from a checkpoint of the whole VLM or you want to start from scratch
     # train_dataset_path: str = 'HuggingFaceM4/FineVision_concat_shuffled_2'
     # train_dataset_name: tuple[str, ...] = ("default", ) #('allava_laion', 'allava_vflan', 'cambrian(filtered)_processed', 'LLaVA_Instruct_150K', 'mmevol', 'sharegpt4o', 'sharegpt4v(coco)', 'sharegpt4v(knowledge)', 'sharegpt4v(llava)', 'sharegpt4v(sam)') # 'vision_flan(filtered)', 'lvis_instruct4v',
 
-    train_dataset_path: str = 'HuggingFaceM4/FineVision'
-    # train_dataset_name: tuple[str, ...] = ('sharegpt4v(coco)', 'sharegpt4v(knowledge)',)
-    train_dataset_name: tuple[str, ...] = ('chinesememe',)
+    # train_dataset_path: str = 'HuggingFaceM4/FineVision'
+    # # train_dataset_name: tuple[str, ...] = ('sharegpt4v(coco)', 'sharegpt4v(knowledge)',)
+    # train_dataset_name: tuple[str, ...] = ('chinesememe',)
+
+    # train_dataset_path: str = 'MaxLinAmoy/endoscopy-report-generation-D1'
+    train_dataset_path: str = "/media/maxlin/SATA/ReportGen/D2_HFFormat"
+    train_dataset_name: tuple[str, ...] = ('all',)
 
     # train_dataset_path: str = "lmms-lab/COCO-Caption" # "lmms-lab/COCO-Caption"
     # train_dataset_name: tuple[str, ...] = ("all",)

@@ -142,7 +142,10 @@ def get_dataloaders(train_cfg, vlm_cfg):
                 continue
         try:
             # train_ds = load_dataset(train_cfg.train_dataset_path, dataset_name, streaming=train_cfg.stream_dataset, on_bad_files='warn')['train']
-            train_ds = load_dataset(train_cfg.train_dataset_path, dataset_name, download_mode="reuse_dataset_if_exists")['train']
+            if os.path.exists(train_cfg.train_dataset_path):
+                train_ds = load_from_disk(train_cfg.train_dataset_path)
+            else:
+                train_ds = load_dataset(train_cfg.train_dataset_path, dataset_name, download_mode="reuse_dataset_if_exists")['train']
             if train_cfg.stream_dataset:
                 next(iter(train_ds)) # Check if the dataset is loaded correctly
             else:
@@ -216,7 +219,7 @@ def get_dataloaders(train_cfg, vlm_cfg):
         train_dataset,
         batch_size=train_cfg.batch_size,    # =per device BS in DDP
         collate_fn=vqa_collator,
-        num_workers=4,
+        num_workers=1,
         pin_memory=True,
         persistent_workers=False,
         drop_last=True,
@@ -228,7 +231,7 @@ def get_dataloaders(train_cfg, vlm_cfg):
         val_dataset,
         batch_size=train_cfg.batch_size,
         collate_fn=vqa_collator,
-        num_workers=4,
+        num_workers=1,
         pin_memory=True,
         persistent_workers=False,
         drop_last=True,
@@ -381,6 +384,8 @@ def train(train_cfg, vlm_cfg):
             labels = batch["labels"].to(device)
             attention_mask = batch["attention_mask"].to(device)
             data_load_time = time.time() - data_load_start
+
+            # print(f'{epoch} {i} {len(images[0])}')
 
             # When using DDP with gradient accumulation,
             # skip gradient synchronization on intermediate steps to save time.

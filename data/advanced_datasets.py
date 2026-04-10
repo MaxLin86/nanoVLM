@@ -30,9 +30,7 @@ class ConstantLengthDataset(IterableDataset):
         self.max_images_per_example = max_images_per_example
         self.max_images_per_knapsack = max_images_per_knapsack
         self._sentinel = object()
-        self._average_length_per_sample = (
-            self.dataset.mp_image_token_length + 198
-        )  # 198 is the average tokens for the cauldron dataset
+        self._average_length_per_sample = (self.dataset.mp_image_token_length + 198)  # 198 is the average tokens for the cauldron dataset
 
     def __len__(self):
         return int(
@@ -125,8 +123,10 @@ class ConstantLengthDataset(IterableDataset):
                     continue
 
                 if len(sample["input_ids"]) >= self.max_sample_length:
+                    # print ("ids continue: ", len(sample["input_ids"]), self.max_sample_length, len(sample["images"]), self.max_images_per_example)
                     continue  # skip overly long samples
                 if len(sample["images"]) > self.max_images_per_example:
+                    # print("images continue: ", len(sample["input_ids"]), self.max_sample_length, len(sample["images"]), self.max_images_per_example)
                     continue  # skip samples that exceed the image constraint
 
                 sample["input_ids"] = torch.cat(
