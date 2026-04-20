@@ -6,13 +6,13 @@ class VLMConfig:
     vit_hidden_dim: int = 768
     vit_inter_dim: int = 4 * vit_hidden_dim
     vit_patch_size: int = 16
-    vit_img_size: int = 512
+    vit_img_size: int = 384 #512
     vit_n_heads: int = 12
     vit_dropout: float = 0.0
     vit_n_blocks: int = 12
     vit_ln_eps: float = 1e-6
     vit_cls_flag: bool = False
-    vit_model_type: str = 'google/siglip2-base-patch16-512'
+    vit_model_type: str = 'google/siglip2-base-patch16-384'
     # vit_model_path: str = '/media/maxlin/SATA/Huggingface/手动下载/siglip2-base-patch16-512'
 
     lm_hidden_dim: int = 960
@@ -28,7 +28,7 @@ class VLMConfig:
     lm_dropout: float = 0.0
     lm_n_blocks: int = 32
     lm_attn_scaling: float = 1.0
-    lm_max_length: int = 1600 #1536 #4096
+    lm_max_length: int = 4500 #1600 #1536 #4096
     lm_use_tokens: bool = False # Decide if the LM expects tokens or embeddings as input (if using as a backbone for the VLM, set to False)
     lm_tie_weights: bool = True # Decide if you want to tie the LM Head weight to the token embedding weights
     # lm_model_type: str = 'HuggingFaceTB/SmolLM2-360M-Instruct' #'HuggingFaceTB/SmolLM2-135M' #
@@ -40,10 +40,10 @@ class VLMConfig:
     lm_chat_template: str = "{% for message in messages %}{{'<|im_start|>' + message['role'] + '\n' + message['content'] + '<|im_end|>' + '\n'}}{% endfor %}{% if add_generation_prompt %}{{ '<|im_start|>assistant\n' }}{% endif %}"
 
     #factor必须随着image_token调整，否则会报shape不对。【modality_projector.py】
-    mp_pixel_shuffle_factor: int = 8 #4
-    mp_image_token_length: int = 16 #64
+    mp_pixel_shuffle_factor: int = 3 #8 #4
+    mp_image_token_length: int = 64 #16 #64
 
-    max_img_size: int = 512 #2048
+    max_img_size: int = 384 #512 #2048
     resize_to_max_side_len: bool = True
 
     vlm_extra_tokens: dict[str, str] = field(default_factory=lambda: {"image_token": "<|image|>", "global_image_token": "<|global_image|>",
@@ -73,7 +73,7 @@ class TrainConfig:
     lr_vision_backbone: float = 5e-5 #0.0005 #
     lr_language_backbone: float = 5e-5 #0
     # val_size: int = 5000 #50000
-    val_size: int = 100
+    val_size: int = 500 #100
     batch_size: int = 1 #2
     gradient_accumulation_steps: int = 16 #8
     max_grad_norm: float = 1.0
@@ -84,7 +84,7 @@ class TrainConfig:
 
     max_images_per_example: int = 50 #50 #4
     max_images_per_knapsack: int = 50 #50 #18
-    max_sample_length: int = 1600 #1536 #4096 决定LOSS的计算，CUDA的OOM问题调小这个值。但是调太小，会导致跳过的样本过多。改完要同步修改lm_max_length
+    max_sample_length: int = 4500 #1600 #4096 决定LOSS的计算，CUDA的OOM问题调小这个值。但是调太小，会导致跳过的样本过多。改完要同步修改lm_max_length
 
     compile: bool = False
     resume_from_vlm_checkpoint: bool = False # Indicate if the training should be resumed from a checkpoint of the whole VLM or you want to start from scratch
@@ -96,7 +96,8 @@ class TrainConfig:
     # train_dataset_name: tuple[str, ...] = ('chinesememe',)
 
     # train_dataset_path: str = 'MaxLinAmoy/endoscopy-report-generation-D1'
-    train_dataset_path: str = "/media/maxlin/SATA/ReportGen/D2_HFFormat"
+    # train_dataset_path: str = "/media/maxlin/SATA/ReportGen/D2_HFFormat"
+    train_dataset_path: str = "/media/maxlin/SATA/ReportGen/D3_HFFormat"
     train_dataset_name: tuple[str, ...] = ('all',)
 
     # train_dataset_path: str = "lmms-lab/COCO-Caption" # "lmms-lab/COCO-Caption"

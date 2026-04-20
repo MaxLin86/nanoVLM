@@ -15,11 +15,12 @@ import numpy as np
 
 # 你的原始数据根目录，里面包含多个病例子文件夹
 # DATA_ROOT = "/media/maxlin/SATA/ReportGen/D1_images_and_reports_which_have_video_20250316"    # D1
-DATA_ROOT = "/media/maxlin/SATA/ReportGen/D2_images_and_reports_20260402"
+# DATA_ROOT = "/media/maxlin/SATA/ReportGen/D2_images_and_reports_20260402"                     # D2
+DATA_ROOT = "/media/maxlin/SATA/ReportGen/D3_gs_2w_20260408"
 
 # 你想上传到的 HF 仓库名称 (格式: "你的用户名/仓库名")
 # HF_REPO_NAME = "MaxLinAmoy/endoscopy-report-generation-D1"    # D1
-HF_REPO_NAME = "MaxLinAmoy/endoscopy-report-generation-D2"
+# HF_REPO_NAME = "MaxLinAmoy/endoscopy-report-generation-D2"    # D2
 
 # 【关键配置】每处理多少个样本保存一次到磁盘
 BATCH_IMAGES_SIZE = 1000
@@ -32,7 +33,7 @@ sample_img_max = 50     # D1:100
 
 # 检测到非None则不上传HF，留在本地
 # local_save = None
-local_save = "/media/maxlin/SATA/ReportGen/D2_HFFormat"
+local_save = "/media/maxlin/SATA/ReportGen/D3_HFFormat"
 
 # ===========================================
 

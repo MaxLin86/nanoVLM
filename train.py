@@ -385,7 +385,7 @@ def train(train_cfg, vlm_cfg):
             attention_mask = batch["attention_mask"].to(device)
             data_load_time = time.time() - data_load_start
 
-            # print(f'{epoch} {i} {len(images[0])}')
+            # print(f'ep:{epoch} step:{global_step} sample_id:{i} sample_len:{len(images[0])}')
 
             # When using DDP with gradient accumulation,
             # skip gradient synchronization on intermediate steps to save time.
