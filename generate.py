@@ -82,6 +82,7 @@ def run_inference(model, tokenizer, image_processor, device, image_paths, args, 
 
             img_cropped_cv, _ = crop_invalid_region(img_cv)
             img_pil = Image.fromarray(img_cropped_cv)
+            img_pil = img_pil.resize((img_pil.size[0] // 2, img_pil.size[1] // 2), Image.Resampling.LANCZOS)
 
             # 原有的预处理流程
             processed_image, splitted_image_ratio = image_processor(img_pil)

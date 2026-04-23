@@ -111,6 +111,9 @@ class VQADataset(BaseDataset):  # Visual Question Answering Dataset
 
     def __getitem__(self, idx):
         item = self.dataset[idx]
+        r_index = item["texts"][0]['assistant'].find("R:")
+        if idx != -1:
+            item["texts"][0]['assistant'] = item["texts"][0]['assistant'][r_index+2:]
         return self._process_data(item)
 
     def _process_data(self, item):

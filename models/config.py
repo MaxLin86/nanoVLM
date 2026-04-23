@@ -28,7 +28,7 @@ class VLMConfig:
     lm_dropout: float = 0.0
     lm_n_blocks: int = 32
     lm_attn_scaling: float = 1.0
-    lm_max_length: int = 4500 #1600 #1536 #4096
+    lm_max_length: int = 4096 #4500 #1600 #1536 #4096
     lm_use_tokens: bool = False # Decide if the LM expects tokens or embeddings as input (if using as a backbone for the VLM, set to False)
     lm_tie_weights: bool = True # Decide if you want to tie the LM Head weight to the token embedding weights
     # lm_model_type: str = 'HuggingFaceTB/SmolLM2-360M-Instruct' #'HuggingFaceTB/SmolLM2-135M' #
@@ -70,7 +70,7 @@ class VLMConfig:
 @dataclass
 class TrainConfig:
     lr_mp: float = 0.00512
-    lr_vision_backbone: float = 5e-5 #0.0005 #
+    lr_vision_backbone: float = 0.01 #5e-5 #0.0005 #
     lr_language_backbone: float = 5e-5 #0
     # val_size: int = 5000 #50000
     val_size: int = 500 #100
@@ -84,7 +84,7 @@ class TrainConfig:
 
     max_images_per_example: int = 50 #50 #4
     max_images_per_knapsack: int = 50 #50 #18
-    max_sample_length: int = 4500 #1600 #4096 决定LOSS的计算，CUDA的OOM问题调小这个值。但是调太小，会导致跳过的样本过多。改完要同步修改lm_max_length
+    max_sample_length: int = 4096 #4500 #1600 #4096 决定LOSS的计算，CUDA的OOM问题调小这个值。但是调太小，会导致跳过的样本过多。改完要同步修改lm_max_length
 
     compile: bool = False
     resume_from_vlm_checkpoint: bool = False # Indicate if the training should be resumed from a checkpoint of the whole VLM or you want to start from scratch
