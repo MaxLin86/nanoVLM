@@ -33,7 +33,8 @@ sample_img_max = 50     # D1:100
 
 # 检测到非None则不上传HF，留在本地
 # local_save = None
-local_save = "/media/maxlin/SATA/ReportGen/D3_HFFormat"
+# local_save = "/media/maxlin/SATA/ReportGen/D3_HFFormat"
+local_save = "/media/maxlin/SATA/ReportGen/D4_HFFormat"
 
 # ===========================================
 
@@ -164,24 +165,6 @@ def load_case_data(i, case_folder_path):
     # if len(img_files) > MAX_IMAGES_LIMIT:
     #     print(f"警告: {case_folder_path} 包含 {len(img_files)} 张图片，超过预设限制 {MAX_IMAGES_LIMIT}，但仍会全部加载。请在 config.py 中调整 max_images_per_example。")
 
-    pil_images = []
-    for img_name in img_files:
-        img_path = os.path.join(images_dir, img_name)
-        try:
-            # img = Image.open(img_path).convert("RGB")
-            img = cv2.imread(img_path, cv2.IMREAD_COLOR)
-            img, crop_roi = crop_invalid_region(img)
-            img = Image.fromarray(img)
-
-            # 执行缩放 (使用 LANCZOS 滤镜保证画质清晰)
-            img = img.resize((img.size[0] //2, img.size[1] //2), Image.Resampling.LANCZOS)
-
-            pil_images.append(img)
-        except Exception as e:
-            print(f"读取图片失败 {img_path}: {e}")
-    if not pil_images:
-        return None
-
     # 2. 读取 assistant 的描述文本
     case_info = {}
     try:
@@ -200,6 +183,10 @@ def load_case_data(i, case_folder_path):
             print(f"{i} 警告: {case_folder_path} 的 info.txt 缺少描述字段 (病例ID/检查过程/检查结果)，跳过。")
             exit(999)
 
+        if 'ESD' in case_info["检查过程"] or 'ESD' in case_info["检查结果"]:
+            print(f"{i} 跳过包含ESD 的病例文件夹: {case_folder_path}")
+            return None
+
         # description = case_info.get("description") or case_info.get("report", "")
         inspection_process = case_info.get("检查过程")
         inspection_result = case_info.get("检查结果")
@@ -208,6 +195,24 @@ def load_case_data(i, case_folder_path):
 
     except Exception as e:
         print(f"{i} 读取文件失败 {info_file}: {e}")
+        return None
+
+    pil_images = []
+    for img_name in img_files:
+        img_path = os.path.join(images_dir, img_name)
+        try:
+            # img = Image.open(img_path).convert("RGB")
+            img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+            img, crop_roi = crop_invalid_region(img)
+            img = Image.fromarray(img)
+
+            # 执行缩放 (使用 LANCZOS 滤镜保证画质清晰)
+            img = img.resize((img.size[0] //2, img.size[1] //2), Image.Resampling.LANCZOS)
+
+            pil_images.append(img)
+        except Exception as e:
+            print(f"读取图片失败 {img_path}: {e}")
+    if not pil_images:
         return None
 
     # 3. 【修改点】构建 texts_entry
